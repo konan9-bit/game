@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
+  <title>سباق البلدة - لعبة بطابع عربي</title>
+
+  <!-- خط عربي (Cairo) من Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ========================================
+       Basic page + responsive layout
+       ======================================== */
+    :root{
+      --sand: #EED9B7;
+      --clay: #C37B55;
+      --accent: #8B5E3C;
+      --night: #1F2B2E;
+      --pattern: rgba(0,0,0,0.03);
+      --ui-bg: rgba(255,255,255,0.9);
+      --font: "Cairo", system-ui, "Segoe UI", Roboto, sans-serif;
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      font-family:var(--font);
+      background: linear-gradient(180deg, #FFEFD6 0%, #F6D6AD 50%, #EBCB97 100%);
+      color:var(--night);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      direction: rtl;
+    }
+
+    .wrap{
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      padding:12px;
+      box-sizing:border-box;
+    }
+
+    header{
+      width:100%;
+      max-width:1100px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:8px;
+    }
+
+    h1{
+      margin:0;
+      font-size:1.1rem;
+      background:linear-gradient(90deg,var(--accent),var(--clay));
+      -webkit-background-clip:text;
+      background-clip:text;
+      color:transparent;
+      font-weight:700;
+    }
+
+    .controls{
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .btn{
+      background:var(--ui-bg);
+      border:2px solid rgba(0,0,0,0.06);
+      padding:8px 12px;
+      border-radius:12px;
+      font-weight:600;
+      cursor:pointer;
+      box-shadow: 0 6px 12px rgba(139,94,60,0.08);
+      user-select:none;
+    }
+    .btn:active{ transform: translateY(1px); }
+
+    /* lantern style */
+    .lantern{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 12px;
+      border-radius:999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.7));
+      box-shadow: 0 6px 14px rgba(139,94,60,0.12), inset 0 -6px 12px rgba(255,255,255,0.4);
+      border:1px solid rgba(139,94,60,0.08);
+    }
+
+    /* canvas container - keeps ratio and responsiveness */
+    .game-area{
+      width:100%;
+      max-width:1100px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0.05));
+      border-radius:18px;
+      padding:12px;
+      box-sizing:border-box;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.08);
+      border:1px solid rgba(0,0,0,0.04);
+    }
+
+    /* canvas is responsive - we scale internal coordinates */
+    .stage{
+      width:100%;
+      aspect-ratio: 16/9;
+      background-image:
+        radial-gradient(circle at 20% 10%, rgba(255,255,255,0.03), transparent 10%),
+        linear-gradient(0deg, rgba(0,0,0,0.02), transparent 30%);
+      border-radius:12px;
+      overflow:hidden;
+      position:relative;
+    }
+
+    canvas{
+      width:100%;
+      height:100%;
+      display:block;
+      background: linear-gradient(180deg, rgba(255,245,230,0.35), rgba(255,238,210,0.25));
+    }
+
+    /* HUD */
+    .hud{
+      display:flex;
+      justify-content:space-between;
+      gap:8px;
+      align-items:center;
+      padding:8px 4px;
+    }
+    .hud .left, .hud .right{ display:flex; gap:8px; align-items:center; }
+
+    .stat{
+      background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.85));
+      padding:6px 10px;
+      border-radius:10px;
+      border:1px solid rgba(0,0,0,0.05);
+      font-weight:600;
+    }
+
+    /* touch controls for mobile */
+    .touch-controls{
+      position:absolute;
+      inset:auto 12px 12px 12px;
+      display:flex;
+      gap:10px;
+      justify-content:space-between;
+      pointer-events:none; /* let buttons manage pointer-events individually */
+    }
+
+    .touch-button{
+      pointer-events:auto;
+      width:64px;
+      height:64px;
+      border-radius:12px;
+      background:var(--ui-bg);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      border:1px solid rgba(0,0,0,0.06);
+      box-shadow: 0 8px 18px rgba(0,0,0,0.08);
+      user-select:none;
+      touch-action:none;
+      font-weight:700;
+    }
+
+    /* small screens adjustments */
+    @media (max-width:520px){
+      h1{ font-size:1rem; }
+      .btn{ padding:8px 10px; border-radius:10px; }
+      .touch-button{ width:56px; height:56px; border-radius:10px; }
+    }
+
+    /* decorative Arabic geometric pattern strip */
+    .pattern-strip{
+      width:100%;
+      height:42px;
+      margin-top:10px;
+      border-radius:10px;
+      background-image: repeating-linear-gradient(90deg, rgba(0,0,0,0.02) 0 2px, transparent 2px 18px);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:rgba(0,0,0,0.12);
+      font-weight:700;
+    }
+
+    /* Win/Lose overlay */
+    .overlay{
+      position:absolute;
+      inset:0;
+      display:none;
+      align-items:center;
+      justify-content:center;
+      background:linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.2));
+      z-index:30;
+      color:white;
+      text-align:center;
+      padding:20px;
+      box-sizing:border-box;
+    }
+    .overlay.show{ display:flex; }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.85));
+      color:var(--night);
+      padding:18px;
+      border-radius:14px;
+      min-width:260px;
+      max-width:400px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.12);
+      border: 1px solid rgba(139,94,60,0.06);
+    }
+    .card h2{ margin:6px 0 2px 0; font-size:1.2rem; }
+    .small{ font-size:0.9rem; color: #4a4a4a; margin-top:8px; }
+
+    footer{ margin-top:12px; font-size:0.85rem; color:rgba(0,0,0,0.55); }
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div style="display:flex;flex-direction:column;">
+        <h1>سباق البلدة — لعبة عربية خفيفة</h1>
+        <div style="font-size:0.9rem;color:rgba(0,0,0,0.55);margin-top:6px">
+          اجمع التمر وتجنّب العقبات — مناسبة للكمبيوتر والموبايل
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="lantern stat">الهدف: اجمع 10 تمرات</div>
+        <button class="btn" id="startBtn">ابدأ</button>
+        <button class="btn" id="restartBtn">إعادة</button>
+      </div>
+    </header>
+
+    <section class="game-area" aria-label="منطقة اللعبة">
+      <div class="hud">
+        <div class="left">
+          <div class="stat" id="scoreStat">النتيجة: 0</div>
+          <div class="stat" id="livesStat">حياة: 3</div>
+        </div>
+        <div class="right">
+          <div class="stat" id="timeStat">الوقت: 60</div>
+          <div class="stat" id="targetStat">المطلوب: 10</div>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="gameCanvas" tabindex="0" aria-label="لوحة اللعب"></canvas>
+
+        <!-- touch controls (mobile) -->
+        <div class="touch-controls" id="touchControls" aria-hidden="false">
+          <div style="display:flex;gap:10px;">
+            <div class="touch-button" id="btnLeft">◄</div>
+            <div class="touch-button" id="btnJump">⬆</div>
+            <div class="touch-button" id="btnRight">►</div>
+          </div>
+        </div>
+
+        <!-- overlay for win/lose -->
+        <div class="overlay" id="overlay">
+          <div class="card" id="overlayCard" role="dialog" aria-live="polite">
+            <h2 id="overlayTitle">نص</h2>
+            <div id="overlayText" class="small"></div>
+            <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;">
+              <button class="btn" id="overlayRestart">أعد المحاولة</button>
+              <button class="btn" id="overlayHome">الخروج</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="pattern-strip">✦ زخرفة عربية بسيطة ✦</div>
+    </section>
+
+    <footer>التحكم: أسهم / WASD للقفز والتحرك — أو استخدام أزرار اللمس على الموبايل</footer>
+  </div>
+
+  <script>
+  /* ============================================
+     لعبة بسيطة: عداء جانبي (side-runner) بالعربي
+     الميزات:
+     - canvas responsive مع مقياس داخلي ثابت (WIDTH x HEIGHT)
+     - تحكم لوحة المفاتيح + زرّات لمسية
+     - جمع عناصر (تمر) + تجنّب عقبات (الصبار)
+     - نظام نقاط، حياة، وقت، حالة فوز/خسارة
+     - مؤثرات صوتية بسيطة باستخدام Web Audio (نغمات قصيرة مستوحاة من آلات عربية)
+     ============================================ */
+
+  // ---------- إعدادات اللعبة (قابلة للتعديل) ----------
+  const SETTINGS = {
+    INTERNAL_WIDTH: 1600,   // إحداثيات داخلية ثابتة للحسابات
+    INTERNAL_HEIGHT: 900,
+    GRAVITY: 2500,         // px/s^2
+    PLAYER_SPEED: 420,     // px/s
+    JUMP_VELOCITY: -950,   // px/s
+    GROUND_Y: 720,         // موقع الأرض داخل الإحداثيات الداخلية
+    SPAWN_INTERVAL: 1.2,   // ثوان بين ولادة عناصر/عقبات (متغير)
+    TARGET_SCORE: 10,
+    START_TIME: 60,        // ثواني
+    MAX_LIVES: 3
+  };
+
+  // ---------- عناصر DOM ----------
+  const canvas = document.getElementById('gameCanvas');
+  const stage = document.getElementById('stage');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const scoreStat = document.getElementById('scoreStat');
+  const livesStat = document.getElementById('livesStat');
+  const timeStat = document.getElementById('timeStat');
+  const targetStat = document.getElementById('targetStat');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayText = document.getElementById('overlayText');
+  const overlayRestart = document.getElementById('overlayRestart');
+  const overlayHome = document.getElementById('overlayHome');
+
+  // Touch buttons
+  const btnLeft = document.getElementById('btnLeft');
+  const btnRight = document.getElementById('btnRight');
+  const btnJump = document.getElementById('btnJump');
+
+  // canvas context
+  const ctx = canvas.getContext('2d');
+
+  // internal state
+  let scale = 1; // scale factor from internal coords to displayed size
+  let lastTime = 0;
+  let accumulatedSpawn = 0;
+  let gameState = 'idle'; // 'idle', 'running', 'paused', 'won', 'lost'
+  let keys = { left:false, right:false, up:false };
+  let touchState = { left:false, right:false, jump:false };
+
+  // game objects
+  let player;
+  let obstacles = []; // cacti
+  let items = []; // dates
+  let score = 0;
+  let lives = SETTINGS.MAX_LIVES;
+  let timeLeft = SETTINGS.START_TIME;
+
+  // audio (WebAudio oscillator tones)
+  let audioCtx = null;
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+  }
+  function playTone(freq=440, duration=0.12, type='sine', gain=0.08){
+    try {
+      initAudio();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.value = gain;
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      g.gain.linearRampToValueAtTime(gain, audioCtx.currentTime + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      o.stop(audioCtx.currentTime + duration + 0.02);
+    } catch(e){}
+  }
+
+  // helper: convert Arabic numbers to display (keeps Arabic UI)
+  function fmtNumber(n){
+    return n.toString();
+  }
+
+  // responsive canvas sizing: keep internal resolution and scale to element
+  function resizeCanvas(){
+    // compute displayed pixel size (CSS)
+    const rect = stage.getBoundingClientRect();
+    canvas.width = Math.max(300, Math.floor(rect.width * devicePixelRatio));
+    canvas.height = Math.max(200, Math.floor(rect.height * devicePixelRatio));
+    // scale factor between internal logical coords and current pixel size
+    scale = canvas.width / SETTINGS.INTERNAL_WIDTH;
+    // set transform so we draw in internal coordinate system
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  }
+
+  // initialize player object
+  function resetGameObjects(){
+    player = {
+      x: 160,
+      y: SETTINGS.GROUND_Y - 120,
+      w: 110,
+      h: 120,
+      vy: 0,
+      onGround: false,
+      color: '#8B5E3C'
+    };
+    obstacles = [];
+    items = [];
+    accumulatedSpawn = 0;
+  }
+
+  function startGame(){
+    resetGameObjects();
+    score = 0;
+    lives = SETTINGS.MAX_LIVES;
+    timeLeft = SETTINGS.START_TIME;
+    gameState = 'running';
+    lastTime = performance.now();
+    updateHUD();
+    overlay.classList.remove('show');
+    // resume animation loop
+    requestAnimationFrame(loop);
+    playTone(440, 0.08, 'sine', 0.06);
+  }
+
+  function endGame(won=false, reason=''){
+    gameState = won ? 'won' : 'lost';
+    overlay.classList.add('show');
+    overlayTitle.textContent = won ? 'مبروك! فزتِ' : 'انتهت اللعبة';
+    overlayText.textContent = won ? `حققتِ ${score} نقاط.` : (reason || `النتيجة: ${score} نقاط.`);
+    overlayRestart.focus();
+    // small sound
+    playTone(won ? 880 : 220, 0.18, 'sine', 0.08);
+  }
+
+  // spawn functions
+  function spawnObstacle(){
+    // cactus-like obstacle
+    const size = 70 + Math.random()*60;
+    obstacles.push({
+      x: SETTINGS.INTERNAL_WIDTH + 100,
+      y: SETTINGS.GROUND_Y - size,
+      w: size * 0.5,
+      h: size,
+      vx: - (200 + Math.random()*240),
+      color: '#2E6B59'
+    });
+  }
+  function spawnItem(){
+    // date (circle)
+    items.push({
+      x: SETTINGS.INTERNAL_WIDTH + 60,
+      y: SETTINGS.GROUND_Y - 80 - Math.random()*220,
+      r: 28,
+      vx: - (250 + Math.random()*180),
+      collected:false
+    });
+  }
+
+  // update and collision
+  function rectIntersect(a,b){
+    return !(a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h);
+  }
+  function circleRectIntersect(c, r){
+    // c: {x,y,r}, r: {x,y,w,h}
+    const cx = c.x;
+    const cy = c.y;
+    const rx = r.x;
+    const ry = r.y;
+    const rw = r.w;
+    const rh = r.h;
+    const closestX = Math.max(rx, Math.min(cx, rx+rw));
+    const closestY = Math.max(ry, Math.min(cy, ry+rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return (dx*dx + dy*dy) < (c.r * c.r);
+  }
+
+  // update HUD display
+  function updateHUD(){
+    scoreStat.textContent = `النتيجة: ${fmtNumber(score)}`;
+    livesStat.textContent = `حياة: ${fmtNumber(lives)}`;
+    timeStat.textContent = `الوقت: ${Math.ceil(timeLeft)}`;
+    targetStat.textContent = `المطلوب: ${SETTINGS.TARGET_SCORE}`;
+  }
+
+  // main loop
+  function loop(ts){
+    if (gameState !== 'running') return;
+    const dt = Math.min(0.05, (ts - lastTime) / 1000);
+    lastTime = ts;
+
+    // update time left
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      updateHUD();
+      endGame(false, 'انتهى الوقت');
+      return;
+    }
+
+    // player horizontal movement from keys/touch
+    let move = 0;
+    if (keys.left || touchState.left) move -= 1;
+    if (keys.right || touchState.right) move += 1;
+    player.x += move * SETTINGS.PLAYER_SPEED * dt;
+
+    // clamp player x
+    player.x = Math.max(40, Math.min(SETTINGS.INTERNAL_WIDTH - 180, player.x));
+
+    // jump
+    if ((keys.up || touchState.jump) && player.onGround){
+      player.vy = SETTINGS.JUMP_VELOCITY;
+      player.onGround = false;
+      playTone(660, 0.08, 'sine', 0.06);
+      // prevent holding jump continuously
+      if (touchState.jump) touchState.jump = false;
+    }
+
+    // gravity
+    player.vy += SETTINGS.GRAVITY * dt;
+    player.y += player.vy * dt;
+
+    // ground collision
+    if (player.y + player.h >= SETTINGS.GROUND_Y){
+      player.y = SETTINGS.GROUND_Y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+    } else {
+      player.onGround = false;
+    }
+
+    // spawn logic (items + obstacles randomly)
+    accumulatedSpawn += dt;
+    if (accumulatedSpawn >= SETTINGS.SPAWN_INTERVAL){
+      accumulatedSpawn = 0;
+      // spawn one obstacle and with probability spawn an item
+      spawnObstacle();
+      if (Math.random() < 0.7) spawnItem();
+      // gently vary interval slightly to add unpredictability
+      SETTINGS.SPAWN_INTERVAL = 0.9 + Math.random() * 1.4;
+    }
+
+    // update obstacles
+    for (let i = obstacles.length -1; i >=0; i--){
+      const ob = obstacles[i];
+      ob.x += ob.vx * dt;
+      if (ob.x + ob.w < -200) obstacles.splice(i,1);
+      // collision with player?
+      const pRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+      if (rectIntersect(pRect, ob)){
+        // hit
+        obstacles.splice(i,1);
+        lives -= 1;
+        playTone(220, 0.12, 'sawtooth', 0.09);
+        if (lives <= 0){
+          updateHUD();
+          endGame(false, 'نفذت حياتك');
+          return;
+        }
+      }
+    }
+
+    // update items
+    for (let i = items.length -1; i >= 0; i--){
+      const it = items[i];
+      it.x += it.vx * dt;
+      if (it.x + it.r < -200) items.splice(i,1);
+      // collision with player
+      const circle = { x: it.x, y: it.y, r: it.r };
+      const pRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+      if (!it.collected && circleRectIntersect(circle, pRect)){
+        it.collected = true;
+        score += 1;
+        playTone(520 + Math.random()*80, 0.10, 'triangle', 0.07);
+        // small pop effect: remove
+        items.splice(i,1);
+        if (score >= SETTINGS.TARGET_SCORE){
+          updateHUD();
+          endGame(true, 'نجحت!');
+          return;
+        }
+      }
+    }
+
+    updateHUD();
+
+    // draw everything
+    drawScene();
+
+    // next frame
+    requestAnimationFrame(loop);
+  }
+
+  // draw helper functions
+  function drawScene(){
+    // clear internal coordinate system
+    ctx.clearRect(0,0,SETTINGS.INTERNAL_WIDTH,SETTINGS.INTERNAL_HEIGHT);
+
+    // sky gradient (drawn in internal coords)
+    const g = ctx.createLinearGradient(0,0,0,SETTINGS.INTERNAL_HEIGHT);
+    g.addColorStop(0, '#FFF7EC');
+    g.addColorStop(0.6, '#FFE6C9');
+    g.addColorStop(1, '#F1D8B0');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,SETTINGS.INTERNAL_WIDTH,SETTINGS.INTERNAL_HEIGHT);
+
+    // sun / moon stylized Arabic lantern circle
+    ctx.beginPath();
+    ctx.fillStyle = '#FFD18A';
+    ctx.arc(SETTINGS.INTERNAL_WIDTH - 160, 120, 56, 0, Math.PI*2);
+    ctx.fill();
+
+    // distant dunes (simple layered shapes for arabic desert feel)
+    drawDune(0, 620, 1.0, '#E6C89A');
+    drawDune(-200, 660, 0.8, '#D8B786');
+    drawDune(140, 700, 0.6, '#CDAF86');
+
+    // ground strip
+    ctx.fillStyle = '#E6C89A';
+    ctx.fillRect(0, SETTINGS.GROUND_Y, SETTINGS.INTERNAL_WIDTH, SETTINGS.INTERNAL_HEIGHT - SETTINGS.GROUND_Y);
+
+    // geometric pattern band (subtle)
+    ctx.save();
+    ctx.globalAlpha = 0.06;
+    ctx.fillStyle = '#3a2a21';
+    for (let i=0;i<80;i++){
+      ctx.fillRect(i*140, SETTINGS.GROUND_Y + 10, 80, 6);
+    }
+    ctx.restore();
+
+    // draw items (dates)
+    for (const it of items){
+      drawDate(it);
+    }
+
+    // draw obstacles (cacti)
+    for (const ob of obstacles){
+      drawCactus(ob);
+    }
+
+    // draw player (a simple character with a keffiyeh-like scarf)
+    drawPlayer(player);
+
+    // score HUD (in canvas for nice shadow)
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.04)';
+    ctx.fillRect(28, 28, 460, 56);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(30,30,456,52);
+    ctx.fillStyle = '#8B5E3C';
+    ctx.font = '26px Cairo, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('النتيجة: ' + score, 450, 64);
+    ctx.restore();
+  }
+
+  function drawDune(x, y, scaleFactor, color){
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, SETTINGS.GROUND_Y);
+    ctx.quadraticCurveTo(x + 300*scaleFactor, y - 120*scaleFactor, x + 600*scaleFactor, SETTINGS.GROUND_Y);
+    ctx.quadraticCurveTo(x + 920*scaleFactor, y - 70*scaleFactor, x + 1400*scaleFactor, SETTINGS.GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDate(it){
+    ctx.save();
+    // shadow
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.ellipse(it.x + 10, it.y + it.r + 8, it.r * 0.9, it.r * 0.35, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // main circle
+    ctx.beginPath();
+    ctx.fillStyle = '#8B5E3C';
+    ctx.ellipse(it.x, it.y, it.r, it.r*1.05, Math.PI*0.15, 0, Math.PI*2);
+    ctx.fill();
+
+    // highlight
+    ctx.beginPath();
+    ctx.fillStyle = '#C38F6F';
+    ctx.ellipse(it.x - it.r*0.3, it.y - it.r*0.2, it.r*0.35, it.r*0.2, Math.PI*0.25, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCactus(ob){
+    ctx.save();
+    ctx.fillStyle = ob.color;
+    // main body
+    ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+    // arms
+    ctx.fillRect(ob.x - ob.w*0.45, ob.y + ob.h*0.2, ob.w*0.4, ob.h*0.12);
+    ctx.fillRect(ob.x + ob.w*0.8, ob.y + ob.h*0.35, ob.w*0.4, ob.h*0.12);
+    // outline
+    ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+    ctx.restore();
+  }
+
+  function drawPlayer(p){
+    ctx.save();
+    // shadow
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.ellipse(p.x + 40, p.y + p.h + 8, p.w*0.6, p.h*0.18, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // body
+    ctx.fillStyle = p.color;
+    roundRect(ctx, p.x, p.y + p.h*0.25, p.w, p.h*0.75, 16, true, false);
+
+    // head (keffiyeh-like)
+    ctx.beginPath();
+    ctx.fillStyle = '#F8EDE3';
+    ctx.ellipse(p.x + p.w*0.5, p.y + 40, 36, 44, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // red scarf / sash (arabic vibe)
+    ctx.fillStyle = '#C64E3F';
+    ctx.fillRect(p.x + p.w*0.1, p.y + p.h*0.2, p.w*0.8, 14);
+
+    // simple eye
+    ctx.beginPath();
+    ctx.fillStyle = '#3a2a21';
+    ctx.arc(p.x + p.w*0.58, p.y + 38, 4, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // utility for rounded rect
+  function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+    if (r === undefined) r = 5;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    if (fill) ctx.fill();
+    if (stroke) ctx.stroke();
+  }
+
+  // ---------------- input handlers ----------------
+  function setupInputs(){
+    // Keyboard
+    window.addEventListener('keydown', (e)=>{
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.up = true;
+      // prevent page scroll on space
+      if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
+    }, {passive:false});
+
+    window.addEventListener('keyup', (e)=>{
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.up = false;
+    });
+
+    // canvas focus allows keyboard events when clicked
+    canvas.addEventListener('click', ()=> canvas.focus());
+
+    // touch controls: pointerdown/up for reliability
+    function attachButton(el, name){
+      el.addEventListener('pointerdown', (ev)=>{
+        ev.preventDefault();
+        el.setPointerCapture(ev.pointerId);
+        if (name === 'left') touchState.left = true;
+        if (name === 'right') touchState.right = true;
+        if (name === 'jump') touchState.jump = true;
+      });
+      el.addEventListener('pointerup', (ev)=>{
+        ev.preventDefault();
+        if (name === 'left') touchState.left = false;
+        if (name === 'right') touchState.right = false;
+        if (name === 'jump') touchState.jump = false;
+      });
+      el.addEventListener('pointercancel', (ev)=>{
+        if (name === 'left') touchState.left = false;
+        if (name === 'right') touchState.right = false;
+        if (name === 'jump') touchState.jump = false;
+      });
+      // support pointerleave to catch finger sliding
+      el.addEventListener('pointerleave', (ev)=>{
+        if (name === 'left') touchState.left = false;
+        if (name === 'right') touchState.right = false;
+        if (name === 'jump') touchState.jump = false;
+      });
+    }
+    attachButton(btnLeft, 'left');
+    attachButton(btnRight, 'right');
+    attachButton(btnJump, 'jump');
+  }
+
+  // ---------------- UI event bindings ----------------
+  startBtn.addEventListener('click', ()=> {
+    // unlock audio context on iOS/Chrome requiring user gesture
+    try { initAudio(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch(e){}
+    if (gameState !== 'running') startGame();
+  });
+
+  restartBtn.addEventListener('click', ()=>{
+    startGame();
+  });
+
+  overlayRestart.addEventListener('click', ()=> {
+    overlay.classList.remove('show');
+    startGame();
+  });
+
+  overlayHome.addEventListener('click', ()=> {
+    overlay.classList.remove('show');
+    gameState = 'idle';
+  });
+
+  // ---------------- initial setup ----------------
+  function init(){
+    resizeCanvas();
+    resetGameObjects();
+    setupInputs();
+    updateHUD();
+
+    // responsive: resize on window change
+    window.addEventListener('resize', ()=>{
+      // small timeout to avoid thrash
+      setTimeout(resizeCanvas, 40);
+    });
+
+    // lightweight loop tick for updating timeLeft even when not animating
+    setInterval(()=>{
+      if (gameState === 'running'){
+        // if animation suspended for some reason, ensure time is decremented
+        // time decrement handled in main loop; this is a fallback to keep UI responsive
+      }
+    }, 1000);
+
+    // make stage keyboard accessible
+    canvas.setAttribute('tabindex','0');
+    canvas.style.outline = 'none';
+  }
+
+  // start initialization
+  init();
+
+  // ensure we draw an initial frame showing background / idle state
+  drawScene();
+
+  </script>
+</body>
+</html>
